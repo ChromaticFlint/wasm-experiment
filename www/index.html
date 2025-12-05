@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wave Simulation - Rust WASM</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #1a1a2e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #eee;
+        }
+        h1 {
+            margin-bottom: 20px;
+            color: #00d4ff;
+        }
+        #canvas {
+            border: 2px solid #00d4ff;
+            border-radius: 4px;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+            cursor: crosshair;
+        }
+        .info {
+            margin-top: 20px;
+            color: #888;
+            font-size: 14px;
+        }
+        #fps {
+            margin-top: 10px;
+            color: #00d4ff;
+            font-family: monospace;
+        }
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            background: #00d4ff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #1a1a2e;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #00a8cc;
+        }
+    </style>
+</head>
+<body>
+    <h1>🌊 Wave Simulation</h1>
+    <canvas id="canvas" width="800" height="600"></canvas>
+    <p class="info">Click and drag on the canvas to create waves</p>
+    <p id="fps">Loading WASM...</p>
+    <div class="controls">
+        <button id="resetBtn">Reset (R)</button>
+    </div>
+
+    <script type="module">
+        import init, { WaveEngine } from './pkg/wasm_experiment.js';
+
+        async function run() {
+            // Initialize the WASM module
+            await init();
+            
+            // Create the wave engine
+            const engine = new WaveEngine("canvas");
+            const canvas = document.getElementById("canvas");
+            const fpsDisplay = document.getElementById("fps");
+            const resetBtn = document.getElementById("resetBtn");
+            
+            let isMouseDown = false;
+            let lastTime = performance.now();
+            let frameCount = 0;
+            let fps = 0;
+            
+            // Mouse event handlers
+            canvas.addEventListener("mousedown", (e) => {
+                isMouseDown = true;
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                engine.add_disturbance(x, y, 3.0);
+            });
+            
+            canvas.addEventListener("mouseup", () => {
+                isMouseDown = false;
+            });
+            
+            canvas.addEventListener("mouseleave", () => {
+                isMouseDown = false;
+            });
+            
+            canvas.addEventListener("mousemove", (e) => {
+                if (isMouseDown) {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    engine.add_disturbance(x, y, 1.5);
+                }
+            });
+            
+            // Reset button
+            resetBtn.addEventListener("click", () => engine.reset());
+            
+            // Keyboard shortcut
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "r" || e.key === "R") {
+                    engine.reset();
+                }
+            });
+            
+            // Add initial disturbance
+            engine.add_disturbance(400, 300, 3.0);
+            
+            // Main loop
+            function loop(currentTime) {
+                // Calculate delta time
+                const deltaTime = (currentTime - lastTime) / 1000;
+                lastTime = currentTime;
+                
+                // FPS counter
+                frameCount++;
+                if (frameCount >= 30) {
+                    fps = Math.round(1 / deltaTime);
+                    fpsDisplay.textContent = `${fps} FPS`;
+                    frameCount = 0;
+                }
+                
+                // Update and render
+                engine.update(deltaTime);
+                engine.render();
+                
+                requestAnimationFrame(loop);
+            }
+            
+            requestAnimationFrame(loop);
+        }
+        
+        run().catch(console.error);
+    </script>
+</body>
+</html>
+
